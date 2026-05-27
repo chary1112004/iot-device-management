@@ -3,6 +3,15 @@ from datetime import datetime
 
 DEFAULT_COMMANDS = [
     {
+        "name": "Handshake",
+        "payload": {
+            "action": "handshake",
+            "clientId": "tkinter-client-001",
+            "version": "1.0",
+            "timestamp": "2026-03-27T12:00:00Z",
+        },
+    },
+    {
         "name": "Ping",
         "payload": {
             "action": "ping",
@@ -46,6 +55,27 @@ DEFAULT_COMMANDS = [
         },
     },
 ]
+
+
+def validate_handshake_message(payload: dict) -> bool:
+    """Validate that a handshake message has required fields.
+    
+    Args:
+        payload: The message payload to validate.
+        
+    Returns:
+        True if the message is a valid handshake, False otherwise.
+    """
+    if not isinstance(payload, dict):
+        return False
+    
+    action = payload.get("action")
+    if action != "handshake":
+        return False
+    
+    # Required fields for handshake
+    required_fields = ["clientId", "version"]
+    return all(field in payload for field in required_fields)
 
 
 class AppLogger:
