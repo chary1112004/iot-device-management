@@ -11,6 +11,7 @@ class WebSocketManager:
         logger,
         on_message: Optional[Callable[[str], None]] = None,
         on_status_change: Optional[Callable[[bool], None]] = None,
+        auto_handshake: bool = False,
     ) -> None:
         self.logger = logger
         self.on_message = on_message
@@ -18,6 +19,8 @@ class WebSocketManager:
         self.ws_app = None
         self.ws_thread = None
         self.connected = False
+        self.auto_handshake = auto_handshake
+        self.handshake_payload = None
 
     def connect(self, ws_url: str) -> None:
         if self.connected:
@@ -69,6 +72,36 @@ class WebSocketManager:
         except Exception as exc:
             self.logger.log(f"WebSocket send error: {exc}")
 
+    def send_handshake(self, handshake_payload: Optional[dict] = None) -> None:
+        """Send a handshake message to the server.
+        
+        Args:
+            handshake_payload: Optional custom handshake payload. If None, uses the
+                              stored handshake_payload. If both are None, logs an error.
+        """
+        from utilities import validate_handshake_message
+        
+        payload = handshake_payload or self.handshake_payload
+        
+        if payload is None:
+            self.logger.log("Handshake payload not configured.")
+            return
+        
+        # Validate handshake message
+        if not validate_handshake_message(payload):
+            self.logger.log("Handshake validation failed: missing required fields (action, clientId, version).")
+            return
+        
+        self.send_json(payload)
+
+    def set_handshake(self, handshake_payload: dict) -> None:
+        """Configure the handshake payload for auto-handshake on connection.
+        
+        Args:
+            handshake_payload: The handshake message payload to store.
+        """
+        self.handshake_payload = handshake_payload
+
     def _set_connected(self, value: bool) -> None:
         self.connected = value
         if self.on_status_change:
@@ -77,6 +110,9 @@ class WebSocketManager:
     def _on_open(self, _ws) -> None:
         self._set_connected(True)
         self.logger.log("WebSocket connected.")
+        # Automatically send handshake if enabled
+        if self.auto_handshake and self.handshake_payload:
+            self.send_handshake()
 
     def _on_message(self, _ws, message: str) -> None:
         if self.on_message:
